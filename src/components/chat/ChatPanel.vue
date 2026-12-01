@@ -227,21 +227,21 @@ function onKeydown(e) {
     class="flex h-[min(34rem,calc(var(--ap-vvh,100dvh)-1.5rem-env(safe-area-inset-bottom,0px)))] w-[calc(100vw-1.5rem)] max-w-sm sm:h-[min(34rem,calc(100dvh-6.5rem))] flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-pop outline-none"
     @keydown="onKeydown"
   >
-    <header class="flex items-start justify-between gap-2 bg-brand-600 px-4 py-3 text-white">
+    <header class="flex items-start justify-between gap-2 bg-brand-500 px-4 py-3 text-ink">
       <div class="min-w-0">
-        <h2 id="chat-title" tabindex="-1" class="text-base font-semibold !text-white outline-none">Assistente AgendasPro</h2>
-        <p class="truncate text-xs text-white/85">{{ subtitle }}</p>
+        <h2 id="chat-title" tabindex="-1" class="text-base font-semibold !text-ink outline-none">Assistente AgendasPro</h2>
+        <p class="truncate text-xs text-ink/85">{{ subtitle }}</p>
       </div>
       <div class="flex shrink-0 items-center gap-1">
         <button
           v-if="s.phase === 'chat' && hasUserMessage && !confirmClose"
           type="button"
-          class="min-h-11 rounded px-3 text-xs font-medium hover:bg-white/15"
+          class="min-h-11 rounded px-3 text-xs font-medium hover:bg-ink/10"
           @click="confirmClose = true"
         >
           Encerrar
         </button>
-        <button type="button" class="grid h-11 w-11 place-items-center rounded hover:bg-white/15" aria-label="Fechar chat" @click="emit('close')">
+        <button type="button" class="grid h-11 w-11 place-items-center rounded hover:bg-ink/10" aria-label="Fechar chat" @click="emit('close')">
           <AppIcon name="x" :size="20" />
         </button>
       </div>

@@ -24,7 +24,7 @@ const LABELS = ['Muito ruim', 'Ruim', 'Regular', 'Boa', 'Ótima']
             v-for="n in 5"
             :key="n"
             class="relative flex h-11 cursor-pointer items-center justify-center rounded-lg border text-base font-semibold focus-within:ring-2 focus-within:ring-brand-600"
-            :class="rating === n ? 'border-brand-600 bg-brand-600 text-white' : 'border-line bg-white text-ink hover:border-brand-600'"
+            :class="rating === n ? 'border-brand-600 bg-brand-500 text-ink' : 'border-line bg-white text-ink hover:border-brand-600'"
           >
             <input v-model="rating" type="radio" name="chat-rating" :value="n" class="absolute inset-0 cursor-pointer opacity-0" :aria-label="`${n} - ${LABELS[n - 1]}`" />
             <span aria-hidden="true">{{ n }}</span>

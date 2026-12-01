@@ -80,7 +80,7 @@ function close() {
     <button
       ref="button"
       type="button"
-      class="flex h-14 w-14 items-center justify-center rounded-full bg-brand-600 text-white shadow-pop hover:bg-brand-700 motion-safe:transition-colors"
+      class="flex h-14 w-14 items-center justify-center rounded-full bg-brand-500 text-ink shadow-pop hover:bg-brand-hover motion-safe:transition-colors"
       :class="open && 'max-sm:hidden'"
       :aria-expanded="open"
       :aria-label="open ? 'Fechar chat' : 'Abrir chat com o assistente'"

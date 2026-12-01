@@ -2,7 +2,7 @@ import { useHead } from '@unhead/vue'
 import { env } from '../config/env.js'
 
 export const SITE_NAME = 'AgendasPro'
-export const OG_IMAGE_PATH = '/og-image.png'
+export const OG_IMAGE_PATH = '/og-agendaspro.png'
 
 /**
  * Title/description/canonical/OG/Twitter (+ JSON-LD opcional) por página.
@@ -46,7 +46,7 @@ export const organizationLd = () => ({
   '@type': 'Organization',
   name: SITE_NAME,
   url: env.siteUrl,
-  logo: `${env.siteUrl}/logo-mark.svg`,
+  logo: `${env.siteUrl}/icon-512.png`,
 })
 
 export const faqLd = (items) => ({

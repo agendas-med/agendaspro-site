@@ -69,7 +69,7 @@ Contrato completo (erros por código, token de gestão, `payment`, `policy`, ide
 - `npm run build` gera `dist/` com HTML por rota, `sitemap.xml` e `robots.txt` (só rotas estáticas), `404.html` e `spa/index.html`.
 - Rewrites: `/b/*` e `/agendamento/*` para `/spa/index.html` (status 200). Configurados em `public/_redirects` (Netlify/Cloudflare Pages), `netlify.toml` e `vercel.json`.
 - Headers de segurança e CSP: `public/_headers` e `vercel.json` (mantenha os dois em sincronia). Troque `https://api.agendaspro.com.br` pelo host de `VITE_API_BASE`.
-- A imagem de compartilhamento é `public/og-image.png` (1200x630).
+- A imagem de compartilhamento é `public/og-agendaspro.png` (1200x630). Identidade visual: `public/icone.png` (marca), `public/agendaspro_com_texto.png` (logo horizontal); deles saem `favicon.ico`, `favicon-32.png`, `apple-touch-icon.png`, `icon-192/512.png` e `logo-agendaspro(-branco).png`. Verde principal da marca: `#64b451`.
 - Analytics: nenhum script de terceiros carrega antes do consentimento (`localStorage` `ap_consent_v1`). Eventos: `generate_lead`, `sign_up_click`, `whatsapp_click`, `booking_confirmed`.
 
 ### Deploy em produção

@@ -53,7 +53,7 @@ const showSuggestions = computed(() => props.isLast && !props.busy && !isUser.va
   <li class="flex flex-col" :class="isUser ? 'items-end' : 'items-start'">
     <div
       class="max-w-[88%] break-words rounded-2xl px-3 py-2 text-sm leading-relaxed"
-      :class="isUser ? 'rounded-br-md bg-brand-600 text-white' : 'rounded-bl-md bg-slate-100 text-ink'"
+      :class="isUser ? 'rounded-br-md bg-brand-500 text-ink' : 'rounded-bl-md bg-slate-100 text-ink'"
     >
       <span class="sr-only">{{ isUser ? 'Você: ' : 'Assistente: ' }}</span>
       <template v-for="(b, i) in blocks" :key="i">
@@ -75,7 +75,7 @@ const showSuggestions = computed(() => props.isLast && !props.busy && !isUser.va
           <li v-for="(item, k) in b.items" :key="k">
             <template v-for="(n, j) in item" :key="j">
               <strong v-if="n.t === 'strong'">{{ n.v }}</strong>
-              <ChatLink v-else-if="n.t === 'link'" :href="n.href" :own-hosts="ownHosts" class="font-medium text-brand-700 underline">{{ n.v }}</ChatLink>
+              <ChatLink v-else-if="n.t === 'link'" :href="n.href" :own-hosts="ownHosts" :class="isUser ? 'underline' : 'font-medium text-brand-700 underline'">{{ n.v }}</ChatLink>
               <template v-else>{{ n.v }}</template>
             </template>
           </li>

@@ -375,7 +375,7 @@ onBeforeUnmount(() => clearInterval(cooldownTimer))
                 <button
                   type="button"
                   class="min-h-[4.5rem] min-w-[4.25rem] rounded-xl border-[1.5px] px-1 py-2 text-center"
-                  :class="selDate === d.date ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white'"
+                  :class="selDate === d.date ? 'border-brand-600 bg-brand-500 text-ink' : 'border-slate-300 bg-white'"
                   :aria-pressed="selDate === d.date"
                   :aria-label="formatDateLong(d.date)"
                   @click="((selDate = d.date), (selTime = ''))"
@@ -397,7 +397,7 @@ onBeforeUnmount(() => clearInterval(cooldownTimer))
               <button
                 type="button"
                 class="min-h-11 w-full rounded-xl border-[1.5px] py-2.5 font-semibold"
-                :class="selTime === s.start ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white'"
+                :class="selTime === s.start ? 'border-brand-600 bg-brand-500 text-ink' : 'border-slate-300 bg-white'"
                 :aria-pressed="selTime === s.start"
                 @click="selTime = s.start"
               >

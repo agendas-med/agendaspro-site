@@ -234,8 +234,8 @@ const expiredText = computed(() =>
   justify-content: center;
   gap: 0.5rem;
   border-radius: 0.75rem;
-  background: var(--bk, var(--color-brand-600));
-  color: var(--bk-fg, #fff);
+  background: var(--bk, var(--color-brand-500));
+  color: var(--bk-fg, var(--color-ink));
   font-weight: 600;
   transition: filter 0.15s;
 }

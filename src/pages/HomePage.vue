@@ -141,7 +141,7 @@ const premiumPrice = formatBRL(plans.premium.priceCents)
         </div>
         <ol class="mt-10 grid gap-5 md:grid-cols-3">
           <li v-for="s in steps" :key="s.n" class="card p-6">
-            <span class="grid h-10 w-10 place-items-center rounded-full bg-brand-600 font-bold text-white" aria-hidden="true">{{ s.n }}</span>
+            <span class="grid h-10 w-10 place-items-center rounded-full bg-brand-500 font-bold text-ink" aria-hidden="true">{{ s.n }}</span>
             <h3 class="mt-4 text-lg"><span class="sr-only">Passo {{ s.n }}: </span>{{ s.title }}</h3>
             <p class="mt-2 text-[var(--color-ink-soft)]">{{ s.text }}</p>
           </li>

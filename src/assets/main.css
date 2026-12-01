@@ -39,14 +39,18 @@
 
   --color-ink: #10243a;
   --color-ink-soft: #3d5066;
-  --color-brand-50: #effbf3;
-  --color-brand-100: #d6f5e0;
-  --color-brand-200: #aeeac4;
-  --color-brand-400: #7cdf64;
-  --color-brand-500: #2fae6a;
-  --color-brand-600: #16794a;
-  --color-brand-700: #0f6038;
-  --color-brand-900: #0b2f22;
+  /* Verde da marca: #64b451 (letras "PRO" do logo oficial). Escala no mesmo matiz.
+     500 = fundos/botões (texto escuro por cima: 6,1:1); 600 = ícones/bordas (3,9:1 sobre branco);
+     700 = texto sobre branco e fundos com texto branco (5,2:1); 900 = seções escuras. */
+  --color-brand-50: #f2faf0;
+  --color-brand-100: #e1f3dd;
+  --color-brand-200: #c4e6bc;
+  --color-brand-400: #8acd7a;
+  --color-brand-500: #64b451;
+  --color-brand-hover: #58a446;
+  --color-brand-600: #4d8f3d;
+  --color-brand-700: #417934;
+  --color-brand-900: #162c11;
   --color-sand: #fff9e5;
   --color-line: #e2e8f0;
 
@@ -116,7 +120,7 @@
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--color-brand-600);
+    color: var(--color-brand-700);
   }
   .btn {
     display: inline-flex;
@@ -142,12 +146,12 @@
     cursor: not-allowed;
   }
   .btn-primary {
-    background: var(--color-brand-600);
-    color: #fff;
-    box-shadow: 0 6px 16px rgb(22 121 74 / 0.28);
+    background: var(--color-brand-500);
+    color: var(--color-ink);
+    box-shadow: 0 6px 16px rgb(100 180 81 / 0.35);
   }
   .btn-primary:hover:not(:disabled) {
-    background: var(--color-brand-700);
+    background: var(--color-brand-hover);
   }
   .btn-outline {
     background: #fff;

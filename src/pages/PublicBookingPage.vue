@@ -43,7 +43,7 @@ async function load() {
 // ---------- tema (cor do negócio) ----------
 const theme = computed(() => {
   const c = company.value?.theme?.primary_color
-  return /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#16794a'
+  return /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#64b451'
 })
 const themeFg = computed(() => {
   const n = Number.parseInt(theme.value.slice(1), 16)
@@ -52,7 +52,10 @@ const themeFg = computed(() => {
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
   }
   const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255)
-  return L > 0.4 ? '#10243a' : '#ffffff'
+  // texto escuro ou branco, o que tiver maior contraste com a cor do negócio (WCAG)
+  const ink = (0.0173 + 0.05) / (L + 0.05)
+  const white = 1.05 / (L + 0.05)
+  return ink >= white ? '#10243a' : '#ffffff'
 })
 const rootStyle = computed(() => ({ '--bk': theme.value, '--bk-fg': themeFg.value }))
 
@@ -728,7 +731,7 @@ onBeforeUnmount(() => {
 }
 .bk-ok {
   background: color-mix(in srgb, var(--bk) 15%, white);
-  color: color-mix(in srgb, var(--bk) 80%, black);
+  color: color-mix(in srgb, var(--bk) 55%, black);
 }
 .bk-option,
 .bk-day,
