@@ -6,6 +6,7 @@ import { whatsappLink, whatsappIsConfigured } from '../../config/company.js'
 import { env } from '../../config/env.js'
 import { track } from '../../services/analytics.js'
 import { useAttribution } from '../../composables/useAttribution.js'
+import { sanitizePath } from '../../lib/privacyPath.js'
 import AppIcon from './AppIcon.vue'
 
 const props = defineProps({
@@ -17,7 +18,7 @@ const route = useRoute()
 const attribution = useAttribution()
 // Sem número real configurado, o botão some do build de produção (evita wa.me inválido).
 const visible = whatsappIsConfigured() || env.isDev || env.useMocks
-const href = computed(() => whatsappLink(props.message, attribution.value || `site${route.path}`))
+const href = computed(() => whatsappLink(props.message, attribution.value || `site${sanitizePath(route.path)}`))
 </script>
 
 <template>

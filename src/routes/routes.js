@@ -1,6 +1,6 @@
 // Tabela única de rotas. `prerender: true` => página de marketing gerada em HTML estático no build
 // (e incluída no sitemap). `/b/:slug` e `/agendamento/:token` são SPA (shell vazio + fallback do host).
-import { niches } from '../data/niches.js'
+import { nicheIndex } from '../data/nicheIndex.js'
 
 export const routes = [
   {
@@ -84,7 +84,7 @@ export function sitemapEntries() {
   const out = []
   for (const r of routes) {
     if (r.path === '/para/:nicho') {
-      for (const n of niches) out.push({ path: `/para/${n.slug}`, ...r.meta.sitemap })
+      for (const n of nicheIndex) out.push({ path: `/para/${n.slug}`, ...r.meta.sitemap })
     } else if (r.meta?.prerender && r.meta.sitemap) {
       out.push({ path: r.path, ...r.meta.sitemap })
     }

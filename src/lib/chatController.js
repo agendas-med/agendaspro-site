@@ -335,7 +335,7 @@ export function createChatController({
     /** Reenvia uma mensagem que falhou, com o MESMO client_msg_id (idempotente). */
     retry(id) {
       const m = state.messages.find((x) => x.id === id)
-      if (!m || m.status !== 'failed' || state.busy || state.phase !== 'chat') return false
+      if (!m || m.status !== 'failed' || m.retryable !== true || state.busy || state.phase !== 'chat') return false
       if (state.retryUntil && now() < state.retryUntil) return false
       m.status = 'sending'
       m.error = ''
@@ -579,6 +579,7 @@ export function createChatController({
         case 'message_limit':
           msg.status = 'failed'
           msg.error = info.text
+          msg.retryable = false
           end('message_limit', info.text)
           break
         case 'cooldown':
@@ -586,12 +587,15 @@ export function createChatController({
         case 'too_fast':
           msg.status = 'failed'
           msg.error = info.text
+          msg.retryable = info.retryable === true
           startRetry(info.wait)
           state.notice = { kind: info.kind, text: info.text }
           break
         default:
           msg.status = 'failed'
           msg.error = info.text
+          // só erros que podem dar certo depois (rede, 5xx, 429, instabilidade) ganham "Tentar de novo"
+          msg.retryable = info.retryable === true
           if (info.kind === 'too_long') state.inputError = info.text
       }
     } finally {

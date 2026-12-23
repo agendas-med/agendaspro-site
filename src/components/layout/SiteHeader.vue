@@ -1,7 +1,7 @@
 <script setup>
 import { ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { niches } from '../../data/niches.js'
+import { nicheIndex } from '../../data/nicheIndex.js'
 import BrandLogo from '../ui/BrandLogo.vue'
 import AppIcon from '../ui/AppIcon.vue'
 import SignupLink from '../ui/SignupLink.vue'
@@ -81,7 +81,7 @@ onBeforeUnmount(() => {
             id="menu-nichos"
             class="absolute left-0 top-full mt-2 w-64 rounded-xl border border-line bg-white p-2 shadow-pop"
           >
-            <li v-for="n in niches" :key="n.slug">
+            <li v-for="n in nicheIndex" :key="n.slug">
               <RouterLink
                 :to="`/para/${n.slug}`"
                 class="block rounded-lg px-3 py-2 text-sm font-medium text-ink hover:bg-brand-50"
@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
       <div class="container-x flex flex-col gap-1 py-4">
         <p class="px-3 pt-1 text-xs font-semibold uppercase tracking-wider text-ink-soft">Para quem</p>
         <RouterLink
-          v-for="n in niches"
+          v-for="n in nicheIndex"
           :key="n.slug"
           :to="`/para/${n.slug}`"
           class="rounded-lg px-3 py-2.5 font-medium hover:bg-brand-50"

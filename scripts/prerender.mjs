@@ -31,10 +31,28 @@ const inject = (html, headTags, pathname) =>
     .replace('<div id="app">', () => (pathname ? `<div id="app" data-prerendered="${pathname}">` : '<div id="app">'))
 
 // 1) Shell SPA: sem conteúdo prerenderizado, com title/description genéricos.
+// Shell compartilhado por /b/:slug e /agendamento/:token: metas padrão com og:image absoluta, para o
+// compartilhamento. PublicBookingPage troca título e descrição pelo nome da empresa no cliente.
+// Sem og:url/canonical (o shell é o mesmo para todas as rotas). Sem <meta name="referrer">: a política vem do
+// cabeçalho Referrer-Policy (no-referrer em /agendamento/*, que tem o token na URL).
+const shellTitle = 'Agendar online | AgendasPro'
+const shellDesc = 'Agende online com horários em tempo real, de qualquer dispositivo.'
+const shellImage = `${info.siteUrl}/og-agendaspro.png`
 const shellHead = [
-  '<title>Agendar online | AgendasPro</title>',
-  '<meta name="description" content="Agende online com horários em tempo real, de qualquer dispositivo.">',
-  '<meta name="referrer" content="strict-origin-when-cross-origin">',
+  `<title>${shellTitle}</title>`,
+  `<meta name="description" content="${shellDesc}">`,
+  '<meta property="og:type" content="website">',
+  '<meta property="og:site_name" content="AgendasPro">',
+  '<meta property="og:locale" content="pt_BR">',
+  `<meta property="og:title" content="${shellTitle}">`,
+  `<meta property="og:description" content="${shellDesc}">`,
+  `<meta property="og:image" content="${shellImage}">`,
+  '<meta property="og:image:width" content="1200">',
+  '<meta property="og:image:height" content="630">',
+  '<meta name="twitter:card" content="summary_large_image">',
+  `<meta name="twitter:title" content="${shellTitle}">`,
+  `<meta name="twitter:description" content="${shellDesc}">`,
+  `<meta name="twitter:image" content="${shellImage}">`,
 ].join('\n    ')
 write('spa/index.html', inject('', shellHead, null))
 

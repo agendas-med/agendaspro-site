@@ -129,7 +129,7 @@ const showSuggestions = computed(() => props.isLast && !props.busy && !isUser.va
     <div v-if="message.status === 'failed'" class="mt-1 flex max-w-[88%] flex-col items-end gap-1 text-xs" role="alert">
       <p class="text-red-700">{{ message.error || 'Não foi possível enviar.' }}</p>
       <div class="flex gap-1">
-        <button type="button" class="inline-flex min-h-11 items-center px-2 font-semibold text-brand-700 underline disabled:opacity-50" :disabled="retryBlocked" @click="emit('retry', message.id)">
+        <button v-if="message.retryable === true" type="button" class="inline-flex min-h-11 items-center px-2 font-semibold text-brand-700 underline disabled:opacity-50" :disabled="retryBlocked" @click="emit('retry', message.id)">
           Tentar de novo
         </button>
         <button type="button" class="inline-flex min-h-11 items-center px-2 underline" @click="emit('discard', message.id)">Descartar</button>

@@ -1,12 +1,11 @@
 // Landings por nicho geradas a partir deste arquivo (rota /para/:slug). Sem números ou casos inventados.
-// icon: nome do ícone em components/ui/AppIcon.vue
+// Identidade de cada nicho (slug, name, short, icon) fica em nicheIndex.js; aqui fica o conteúdo da landing.
 
-export const niches = [
+import { nicheIndex } from './nicheIndex.js'
+
+const nicheContent = [
   {
     slug: 'clinicas',
-    name: 'Clínicas',
-    short: 'Clínicas e consultórios',
-    icon: 'heart',
     title: 'Agendamento online para clínicas e consultórios',
     description:
       'Agenda por profissional, página de agendamento com QR Code, lembretes no WhatsApp e sinal por Pix para reduzir faltas na sua clínica.',
@@ -36,9 +35,6 @@ export const niches = [
   },
   {
     slug: 'estetica',
-    name: 'Estética',
-    short: 'Estética e bem-estar',
-    icon: 'sparkles',
     title: 'Agendamento online para clínicas de estética',
     description:
       'Agende procedimentos de estética com página pública, sinal por Pix, lembretes no WhatsApp e agenda por profissional.',
@@ -68,9 +64,6 @@ export const niches = [
   },
   {
     slug: 'barbearia',
-    name: 'Barbearias',
-    short: 'Barbearias e salões',
-    icon: 'scissors',
     title: 'Agendamento online para barbearias',
     description:
       'Agenda por barbeiro, link de agendamento para o Instagram, lembretes no WhatsApp e sinal por Pix. Menos furo, mais cadeira ocupada.',
@@ -100,9 +93,6 @@ export const niches = [
   },
   {
     slug: 'saloes',
-    name: 'Salões de beleza',
-    short: 'Salões de beleza',
-    icon: 'scissors',
     title: 'Agendamento online para salões de beleza',
     description:
       'Agenda para toda a equipe do salão, página de agendamento, confirmação no WhatsApp e sinal por Pix para serviços longos.',
@@ -132,9 +122,6 @@ export const niches = [
   },
   {
     slug: 'odontologia',
-    name: 'Odontologia',
-    short: 'Consultórios odontológicos',
-    icon: 'tooth',
     title: 'Agendamento online para consultórios odontológicos',
     description:
       'Reduza faltas no consultório odontológico com lembretes no WhatsApp, página de agendamento e sinal por Pix.',
@@ -164,9 +151,6 @@ export const niches = [
   },
   {
     slug: 'psicologia',
-    name: 'Psicologia',
-    short: 'Psicólogos e terapeutas',
-    icon: 'chat',
     title: 'Agendamento online para psicólogos e terapeutas',
     description:
       'Agenda de sessões com confirmação no WhatsApp, página de agendamento e sinal por Pix para reduzir faltas em psicologia.',
@@ -196,9 +180,6 @@ export const niches = [
   },
   {
     slug: 'pet',
-    name: 'Pet shops e veterinárias',
-    short: 'Pet shops e veterinárias',
-    icon: 'paw',
     title: 'Agendamento online para pet shops e clínicas veterinárias',
     description:
       'Banho, tosa e consultas veterinárias com agenda online, lembretes no WhatsApp e sinal por Pix para garantir o horário.',
@@ -228,9 +209,6 @@ export const niches = [
   },
   {
     slug: 'fisioterapia',
-    name: 'Fisioterapia',
-    short: 'Fisioterapia e reabilitação',
-    icon: 'activity',
     title: 'Agendamento online para fisioterapia',
     description:
       'Agenda recorrente de sessões, lembretes no WhatsApp e página de agendamento para clínicas e profissionais de fisioterapia.',
@@ -259,5 +237,10 @@ export const niches = [
     ],
   },
 ]
+
+const contentBySlug = Object.fromEntries(nicheContent.map((c) => [c.slug, c]))
+
+/** Nichos completos (identidade + landing). Só a página /para/:nicho importa este módulo (sob demanda). */
+export const niches = nicheIndex.map((n) => ({ ...n, ...contentBySlug[n.slug] }))
 
 export const nicheBySlug = Object.fromEntries(niches.map((n) => [n.slug, n]))

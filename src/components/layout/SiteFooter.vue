@@ -1,7 +1,7 @@
 <script setup>
 import { RouterLink } from 'vue-router'
 import { company } from '../../config/company.js'
-import { niches } from '../../data/niches.js'
+import { nicheIndex } from '../../data/nicheIndex.js'
 import { openConsentBanner } from '../../services/analytics.js'
 import BrandLogo from '../ui/BrandLogo.vue'
 import WhatsappLink from '../ui/WhatsappLink.vue'
@@ -35,7 +35,7 @@ const year = new Date().getFullYear()
       <nav aria-labelledby="f-nichos">
         <h2 id="f-nichos" class="mb-3 text-sm font-semibold text-white">Para quem</h2>
         <ul class="text-sm md:space-y-2">
-          <li v-for="n in niches" :key="n.slug">
+          <li v-for="n in nicheIndex" :key="n.slug">
             <RouterLink class="inline-flex min-h-11 items-center hover:text-white md:min-h-0" :to="`/para/${n.slug}`">{{ n.name }}</RouterLink>
           </li>
         </ul>

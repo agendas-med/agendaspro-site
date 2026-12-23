@@ -3,10 +3,9 @@ import { RouterLink } from 'vue-router'
 import { useSeo, organizationLd, softwareLd, faqLd } from '../composables/useSeo.js'
 import { env } from '../config/env.js'
 import { featureById } from '../data/features.js'
-import { niches } from '../data/niches.js'
+import { nicheIndex } from '../data/nicheIndex.js'
 import { homeFaq } from '../data/faq.js'
 import { plans } from '../data/plans.js'
-import { socialProof } from '../data/socialProof.js'
 import { formatBRL } from '../lib/commission.js'
 import AppIcon from '../components/ui/AppIcon.vue'
 import SignupLink from '../components/ui/SignupLink.vue'
@@ -157,7 +156,7 @@ const premiumPrice = formatBRL(plans.premium.priceCents)
           <h2 id="segments-title" class="mt-2 text-3xl sm:text-4xl">Feito para negócios que vivem de horário marcado</h2>
         </div>
         <ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <li v-for="n in niches" :key="n.slug">
+          <li v-for="n in nicheIndex" :key="n.slug">
             <RouterLink :to="`/para/${n.slug}`" class="card flex h-full items-center gap-3 p-4 transition-shadow hover:shadow-[var(--shadow-pop)]">
               <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600"><AppIcon :name="n.icon" /></span>
               <span class="font-semibold">{{ n.short }}</span>
@@ -167,26 +166,8 @@ const premiumPrice = formatBRL(plans.premium.priceCents)
       </div>
     </section>
 
-    <!-- Prova social (exemplos ilustrativos) -->
-    <section class="section" aria-labelledby="proof-title">
-      <div class="container-x">
-        <div class="max-w-2xl">
-          <p class="eyebrow">Depoimentos</p>
-          <h2 id="proof-title" class="mt-2 text-3xl sm:text-4xl">O que dizem os clientes</h2>
-        </div>
-        <ul class="mt-10 grid gap-5 md:grid-cols-3">
-          <li v-for="(p, i) in socialProof" :key="i" class="card p-6">
-            <span v-if="p.isPlaceholder" class="badge-soon">Exemplo ilustrativo</span>
-            <blockquote class="mt-3 text-[var(--color-ink-soft)]">{{ p.quote }}</blockquote>
-            <p class="mt-4 text-sm font-semibold">{{ p.author }}</p>
-            <p class="text-sm text-[var(--color-ink-soft)]">{{ p.role }}</p>
-          </li>
-        </ul>
-      </div>
-    </section>
-
     <!-- Preços -->
-    <section class="section bg-slate-50" aria-labelledby="pricing-title">
+    <section class="section" aria-labelledby="pricing-title">
       <div class="container-x">
         <div class="max-w-2xl">
           <p class="eyebrow">Preços</p>
@@ -219,7 +200,7 @@ const premiumPrice = formatBRL(plans.premium.priceCents)
     </section>
 
     <!-- FAQ -->
-    <section class="section" aria-labelledby="faq-title">
+    <section class="section bg-slate-50" aria-labelledby="faq-title">
       <div class="container-x max-w-3xl">
         <h2 id="faq-title" class="text-3xl sm:text-4xl">Perguntas frequentes</h2>
         <div class="mt-8"><FaqAccordion :items="homeFaq" id-prefix="home-faq" /></div>

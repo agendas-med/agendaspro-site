@@ -2,7 +2,7 @@
 // Formulário de lead -> POST /public/leads. Honeypot, máscara/validação de WhatsApp, Turnstile,
 // estados de carregando/erro/sucesso. Evento generate_lead no sucesso.
 import { computed, reactive, ref } from 'vue'
-import { niches } from '../../data/niches.js'
+import { nicheIndex } from '../../data/nicheIndex.js'
 import { maskPhoneBR, isValidWhatsappBR } from '../../lib/phone.js'
 import { publicApi, friendlyError } from '../../services/publicApi.js'
 import { buildLeadPayload } from '../../lib/bookingPayload.js'
@@ -25,7 +25,7 @@ const turnstile = ref(null)
 const turnstileFailed = ref(false)
 const tsToken = ref('') // o envio só é liberado com um token válido (reset() devolve outro de forma assíncrona)
 
-const segments = [...niches.map((n) => ({ value: n.slug, label: n.name })), { value: 'outro', label: 'Outro segmento' }]
+const segments = [...nicheIndex.map((n) => ({ value: n.slug, label: n.name })), { value: 'outro', label: 'Outro segmento' }]
 const id = (n) => `${props.idPrefix}-${n}`
 const loading = computed(() => status.value === 'loading')
 

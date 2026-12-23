@@ -67,5 +67,6 @@ export function chatErrorInfo(e) {
   if (code === 'validation_error' || e.status === 400) {
     return { kind: 'validation', text: e.message || 'Revise os dados e tente de novo.', retryable: false }
   }
-  return { kind: 'other', text: e.message || 'Não foi possível concluir. Tente de novo.', retryable: true }
+  // erro de API sem tratamento específico: não é transitório por definição, então sem "Tentar de novo"
+  return { kind: 'other', text: e.message || 'Não foi possível concluir.', retryable: false }
 }

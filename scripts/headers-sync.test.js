@@ -19,8 +19,12 @@ describe('CSP: public/_headers e vercel.json em sincronia', () => {
     const connect = directiveSources(headers, 'connect-src')
     expect(connect.some((s) => /^https:\/\/api\./.test(s) || /herokuapp\.com$/.test(s))).toBe(true)
   })
-  it('o placeholder documentado está presente no _headers', () => {
-    expect(fs.readFileSync(path.join(root, 'public/_headers'), 'utf8')).toMatch(/PLACEHOLDER/)
+  it('/agendamento/* (token na URL) não envia Referer, em _headers e vercel.json', () => {
+    const headersText = fs.readFileSync(path.join(root, 'public/_headers'), 'utf8')
+    const block = headersText.split(/\n(?=\S)/).find((b) => b.startsWith('/agendamento/*'))
+    expect(block).toMatch(/Referrer-Policy:\s*no-referrer/)
+    const rule = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8')).headers.find((h) => h.source === '/agendamento/(.*)')
+    expect(rule.headers).toContainEqual({ key: 'Referrer-Policy', value: 'no-referrer' })
   })
 })
 

@@ -9,6 +9,8 @@ import { safeSessionStorage } from '../../lib/chatStorage.js'
 import { chatLinkPolicy, chatOwnHosts } from '../../lib/chatLinks.js'
 import { formatWait } from '../../lib/chatFormat.js'
 import { whatsappIsConfigured, whatsappLink } from '../../config/company.js'
+import { env } from '../../config/env.js'
+import { turnstileMode } from '../../lib/turnstileMode.js'
 import { track } from '../../services/analytics.js'
 import AppIcon from '../ui/AppIcon.vue'
 import TurnstileWidget from '../ui/TurnstileWidget.vue'
@@ -30,6 +32,9 @@ const log = ref(null)
 const input = ref(null)
 const turnstile = ref(null)
 const tsError = ref(false)
+const tsKey = ref(0) // muda para remontar o widget (novo desafio) depois de uma falha
+// "Tentar de novo" na verificação só faz sentido com o widget real; sem site key em produção não há o que repetir.
+const tsCanRetry = turnstileMode({ siteKey: env.turnstileSiteKey, dev: env.isDev, devBypass: env.turnstileDevBypass, useMocks: env.useMocks }) === 'widget'
 const confirmClose = ref(false)
 let timer = null
 
@@ -148,6 +153,11 @@ function onToken(t) {
 }
 function onTsError() {
   tsError.value = true
+}
+// Novo desafio: o widget remontado emite `token` de novo, e só então controller.start é chamado (nunca sem token).
+function retryTurnstile() {
+  tsError.value = false
+  tsKey.value++
 }
 function retryStart() {
   controller.clearStartError()
@@ -288,12 +298,12 @@ function onKeydown(e) {
         <p class="text-sm font-medium">
           {{ s.audience === 'customer' ? 'Certo, vamos falar sobre o seu atendimento.' : 'Certo, vamos falar sobre o AgendasPro para o seu negócio.' }}
         </p>
-        <TurnstileWidget ref="turnstile" @token="onToken" @error="onTsError" />
+        <TurnstileWidget :key="tsKey" ref="turnstile" @token="onToken" @error="onTsError" />
         <p v-if="s.starting" role="status" class="text-sm text-[var(--color-ink-soft)]">Iniciando a conversa…</p>
         <div v-if="s.startError || tsError" class="space-y-2" role="alert">
           <p class="field-error">{{ s.startError?.text || 'Não foi possível concluir a verificação de segurança.' }}</p>
-          <button v-if="!s.startError || s.startError.retryable" type="button" class="btn btn-primary w-full" @click="s.startError ? retryStart() : controller.backToGate()">
-            {{ s.startError ? 'Tentar de novo' : 'Voltar' }}
+          <button v-if="s.startError ? s.startError.retryable : tsCanRetry" type="button" class="btn btn-primary w-full" @click="s.startError ? retryStart() : retryTurnstile()">
+            Tentar de novo
           </button>
         </div>
         <button v-if="!s.starting" type="button" class="inline-flex min-h-11 items-center text-xs underline" @click="controller.backToGate()">Trocar a minha escolha</button>

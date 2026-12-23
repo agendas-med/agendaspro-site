@@ -4,12 +4,20 @@
 // IDs vêm de env; vazio = desligado. Eventos: generate_lead, sign_up_click, whatsapp_click, booking_confirmed.
 import { ref, readonly } from 'vue'
 import { env } from '../config/env.js'
+import { isManagePath, sanitizePath, sanitizeUrl } from '../lib/privacyPath.js'
 
 const STORAGE_KEY = 'ap_consent_v1'
 
 const state = ref({ decided: false, analytics: false, marketing: false })
 const bannerOpen = ref(false)
 const loaded = { ga: false, meta: false, clarity: false }
+
+// Rota /agendamento/:token: o token é segredo na URL. Ali não carregamos Clarity nem Meta (leem a URL do
+// documento) e todo envio usa o caminho mascarado (ver sanitizePath em lib/privacyPath.js).
+const onManageRoute = () => typeof window !== 'undefined' && isManagePath(window.location.pathname)
+
+/** true se algum rastreador que lê a URL do documento já está carregado nesta página. */
+export const hasUrlReadingTrackers = () => loaded.clarity || loaded.meta
 
 export const consent = readonly(state)
 export const consentBannerOpen = readonly(bannerOpen)
@@ -35,6 +43,15 @@ function injectScript(src) {
   document.head.appendChild(s)
 }
 
+/** Define caminho, URL e referrer mascarados para todos os eventos seguintes do GA4 (gtag anexa a URL real por padrão). */
+function setGaPage(path) {
+  window.gtag('set', {
+    page_path: sanitizePath(path),
+    page_location: sanitizeUrl(window.location.href),
+    page_referrer: sanitizeUrl(document.referrer),
+  })
+}
+
 function loadGa(id) {
   if (loaded.ga || !id) return
   loaded.ga = true
@@ -43,6 +60,7 @@ function loadGa(id) {
     window.dataLayer.push(arguments)
   }
   window.gtag('js', new Date())
+  setGaPage(window.location.pathname)
   window.gtag('config', id, { send_page_view: false })
   injectScript(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`)
 }
@@ -79,9 +97,9 @@ function loadClarity(id) {
 function applyConsent() {
   if (state.value.analytics) {
     loadGa(env.ga4Id)
-    loadClarity(env.clarityId)
+    if (!onManageRoute()) loadClarity(env.clarityId)
   }
-  if (state.value.marketing) loadMeta(env.metaPixelId)
+  if (state.value.marketing && !onManageRoute()) loadMeta(env.metaPixelId)
 }
 
 /** Chamado uma vez no cliente (após montar). Restaura a escolha ou abre o banner. */
@@ -127,8 +145,15 @@ export const openConsentBanner = () => {
 
 export function trackPageView(path) {
   if (typeof window === 'undefined') return
-  if (loaded.ga && window.gtag) window.gtag('event', 'page_view', { page_path: path, page_location: window.location.href })
-  if (loaded.meta && window.fbq && state.value.marketing) window.fbq('track', 'PageView')
+  if (loaded.ga && window.gtag) {
+    setGaPage(path)
+    window.gtag('event', 'page_view', {
+      page_path: sanitizePath(path),
+      page_location: sanitizeUrl(window.location.href),
+      page_referrer: sanitizeUrl(document.referrer),
+    })
+  }
+  if (loaded.meta && window.fbq && state.value.marketing && !onManageRoute()) window.fbq('track', 'PageView')
 }
 
 const META_EVENTS = {
@@ -141,7 +166,13 @@ const META_EVENTS = {
 /** Envia um evento de conversão às ferramentas ativas (sem dados pessoais nos parâmetros). */
 export function track(name, params = {}) {
   if (typeof window === 'undefined') return
-  if (loaded.ga && window.gtag) window.gtag('event', name, params)
+  if (loaded.ga && window.gtag) {
+    const pageParams = onManageRoute()
+      ? { page_path: sanitizePath(window.location.pathname), page_location: sanitizeUrl(window.location.href), page_referrer: sanitizeUrl(document.referrer) }
+      : {}
+    window.gtag('event', name, { ...params, ...pageParams })
+  }
+  if (onManageRoute()) return // Clarity e Meta leem a URL do documento: não disparar nesta rota
   if (loaded.clarity && window.clarity) window.clarity('event', name)
   const m = META_EVENTS[name]
   if (loaded.meta && window.fbq && m) window.fbq(m[0], m[1])

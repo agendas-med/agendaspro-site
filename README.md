@@ -61,7 +61,6 @@ Contrato completo (erros por código, token de gestão, `payment`, `policy`, ide
 ## Dados que o dono precisa preencher
 
 - `src/config/company.js`: `[RAZÃO SOCIAL]`, `[CNPJ]`, `[ENDEREÇO]`, `[EMAIL_DPO]` e e-mail de suporte. Os textos legais (`src/data/legal.js`) são **modelo a ser revisado por advogado** e usam esses campos.
-- Depoimentos (`src/data/socialProof.js`) são exemplos ilustrativos (`isPlaceholder`); troque por clientes reais com autorização.
 - Preços e limites dos planos: `src/data/plans.js`.
 
 ## SEO e deploy
@@ -93,7 +92,7 @@ src/
   components/{ui,layout,forms,mocks,booking,chat}/
   services/{publicApi,apiError,mockApi,analytics}.js
   lib/{phone,commission,datetime,sitemap}.js # funções puras (com testes)
-  data/{plans,features,niches,faq,legal,socialProof}.js
+  data/{plans,features,niches,nicheIndex,faq,legal}.js
   config/{env,company}.js
 scripts/{prerender,serve-dist}.mjs
 ```

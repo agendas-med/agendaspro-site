@@ -2,7 +2,7 @@
 // Captura de lead dentro do chat (só audiência "empresa") -> POST /public/chat/lead via controlador.
 // Consentimento LGPD explícito (checkbox desmarcado por padrão + link da política). Sem dado pessoal em URL.
 import { onMounted, reactive, ref, watch } from 'vue'
-import { niches } from '../../data/niches.js'
+import { nicheIndex } from '../../data/nicheIndex.js'
 import { isValidWhatsappBR, maskPhoneBR, toE164BR } from '../../lib/phone.js'
 
 defineProps({
@@ -84,7 +84,7 @@ function submit() {
       <label for="chat-lead-segment" class="field-label">Segmento <span class="font-normal text-[var(--color-ink-soft)]">(opcional)</span></label>
       <select id="chat-lead-segment" v-model="form.segment" class="field">
         <option value="">Prefiro não informar</option>
-        <option v-for="n in niches" :key="n.slug" :value="n.name">{{ n.name }}</option>
+        <option v-for="n in nicheIndex" :key="n.slug" :value="n.name">{{ n.name }}</option>
         <option value="Outro segmento">Outro segmento</option>
       </select>
     </div>
