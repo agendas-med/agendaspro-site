@@ -23,6 +23,8 @@ export default defineConfig(({ command, mode }) => {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
     },
+    // O build cria e apaga dist-ssr: vigiar essa pasta derruba o servidor de desenvolvimento no Windows (EBUSY).
+    server: { watch: { ignored: ['**/dist-ssr/**'] } },
     build: {
       target: 'es2020',
     },
