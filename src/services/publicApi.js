@@ -39,49 +39,54 @@ export function createPublicApi({
     }
     const doFetch = fetchImpl || globalThis.fetch
     const ctrl = new AbortController()
+    // o timer cobre também a leitura do corpo: cabeçalhos recebidos e corpo travado não podem pendurar a tela
     const timer = setTimeout(() => ctrl.abort(), timeoutMs)
-    let res
     try {
-      res = await doFetch(`${baseUrl}/public${path}${qs(query)}`, {
-        method,
-        headers: {
-          Accept: 'application/json',
-          ...(body ? { 'Content-Type': 'application/json' } : {}),
-        },
-        body: body ? JSON.stringify(body) : undefined,
-        signal: ctrl.signal,
-        credentials: 'omit',
-      })
-    } catch (e) {
-      if (e?.name === 'AbortError') throw new ApiError(0, 'timeout', 'O servidor demorou para responder.')
-      throw new ApiError(0, 'network_error', 'Sem conexão com o servidor.')
+      let res
+      try {
+        res = await doFetch(`${baseUrl}/public${path}${qs(query)}`, {
+          method,
+          headers: {
+            Accept: 'application/json',
+            ...(body ? { 'Content-Type': 'application/json' } : {}),
+          },
+          body: body ? JSON.stringify(body) : undefined,
+          signal: ctrl.signal,
+          credentials: 'omit',
+        })
+      } catch (e) {
+        if (e?.name === 'AbortError') throw new ApiError(0, 'timeout', 'O servidor demorou para responder.')
+        throw new ApiError(0, 'network_error', 'Sem conexão com o servidor.')
+      }
+
+      let data = null
+      try {
+        data = await res.json()
+      } catch {
+        // corpo vazio ou não-JSON; interrompido pelo timer é timeout, e 2xx com corpo quebrado é falha ambígua (pode ter gravado)
+        if (ctrl.signal.aborted) throw new ApiError(0, 'timeout', 'O servidor demorou para responder.')
+        if (res.ok) throw new ApiError(0, 'network_error', 'Conexão interrompida ao ler a resposta.')
+      }
+      if (!res.ok) {
+        // Retry-After só é legível cross-origin se o core o expuser (Access-Control-Expose-Headers).
+        const retry = Number.parseInt(res.headers?.get?.('retry-after'), 10)
+        throw new ApiError(
+          res.status,
+          data?.error?.code || codeFromStatus(res.status),
+          data?.error?.message || `Erro ${res.status}`,
+          {
+            retryAfter: Number.isFinite(retry) ? retry : undefined,
+            correlationId: data?.error?.correlation_id,
+          },
+        )
+      }
+      if (data === null || typeof data !== 'object') {
+        throw new ApiError(res.status, 'invalid_response', 'Resposta inesperada do servidor.')
+      }
+      return data
     } finally {
       clearTimeout(timer)
     }
-
-    let data = null
-    try {
-      data = await res.json()
-    } catch {
-      /* corpo vazio ou não-JSON */
-    }
-    if (!res.ok) {
-      // Retry-After só é legível cross-origin se o core o expuser (Access-Control-Expose-Headers).
-      const retry = Number.parseInt(res.headers?.get?.('retry-after'), 10)
-      throw new ApiError(
-        res.status,
-        data?.error?.code || codeFromStatus(res.status),
-        data?.error?.message || `Erro ${res.status}`,
-        {
-          retryAfter: Number.isFinite(retry) ? retry : undefined,
-          correlationId: data?.error?.correlation_id,
-        },
-      )
-    }
-    if (data === null || typeof data !== 'object') {
-      throw new ApiError(res.status, 'invalid_response', 'Resposta inesperada do servidor.')
-    }
-    return data
   }
 
   const enc = encodeURIComponent

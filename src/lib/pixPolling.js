@@ -34,7 +34,8 @@ export function nextDelay({ attempt = 0, error = null, steadyMs = STEADY_POLL_MS
   return Math.max(MIN_POLL_MS, attempt < WARMUP_MS.length ? WARMUP_MS[attempt] : steady)
 }
 
-const isTerminalError = (e) => e instanceof ApiError && (e.status === 404 || e.status === 410)
+/** 404 (token inválido) e 410 (token expirado) são finais: não há o que consultar. */
+export const isTerminalError = (e) => e instanceof ApiError && (e.status === 404 || e.status === 410)
 
 /**
  * @param {{

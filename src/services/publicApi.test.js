@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { createPublicApi, ApiError, newIdempotencyKey, friendlyError } from './publicApi.js'
+import { createPublicApi, ApiError, newIdempotencyKey, friendlyError, isAmbiguousFailure } from './publicApi.js'
 import { resetMock } from './mockApi.js'
 import { todayInTz, addDays } from '../lib/datetime.js'
 
@@ -336,6 +336,37 @@ describe('mock alinhado ao contrato do core', () => {
     const from = addDays(todayInTz('America/Sao_Paulo'), 1)
     const r = await api.getAvailability('clinica-exemplo', { serviceIds: [1, 2], from, to: addDays(from, 6) })
     expect(r.days).toHaveLength(7)
+  })
+})
+
+describe('createPublicApi (timeout cobre a leitura do corpo)', () => {
+  it('corpo que trava depois dos cabeçalhos é abortado pelo timeout', async () => {
+    const fetchImpl = vi.fn((url, init) => {
+      const res = {
+        ok: true,
+        status: 201,
+        headers: { get: () => null },
+        // corpo nunca termina: só rejeita quando o signal é abortado
+        json: () =>
+          new Promise((_, reject) =>
+            init.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))),
+          ),
+      }
+      return Promise.resolve(res)
+    })
+    const api = createPublicApi({ baseUrl: 'x', useMocks: false, fetchImpl, timeoutMs: 20 })
+    const e = await api.createBooking('s', {}).catch((x) => x)
+    expect(e).toBeInstanceOf(ApiError)
+    expect(e.code).toBe('timeout')
+    expect(e.status).toBe(0)
+  })
+
+  it('2xx com corpo que falha na leitura (sem timeout) é falha ambígua, não invalid_response', async () => {
+    const res ={ ok: true, status: 201, headers: { get: () => null }, json: async () => { throw new TypeError('body stream') } }
+    const api = createPublicApi({ baseUrl: 'x', useMocks: false, fetchImpl: vi.fn().mockResolvedValue(res) })
+    const e = await api.createBooking('s', {}).catch((x) => x)
+    expect(e.code).toBe('network_error')
+    expect(isAmbiguousFailure(e)).toBe(true)
   })
 })
 

@@ -1,11 +1,11 @@
 <script setup>
 // Pagamento do sinal por Pix: QR (base64), copia e cola, contagem regressiva até expires_at e consulta leve do
-// status do token (src/lib/pixPolling.js). Emite `confirmed`, `expired` (prazo/pagamento falhou), `cancelled`
-// (cancelado por cliente/empresa) e `retry` (usuário quer refazer o agendamento).
+// status do token. A máquina de estados fica em src/composables/usePixPayment.js. Emite `confirmed`, `expired`
+// (prazo/pagamento falhou), `cancelled` (cancelado por cliente/empresa), `unavailable` (token 404/410: sem como
+// acompanhar) e `retry` (usuário quer refazer o agendamento).
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { publicApi } from '../../services/publicApi.js'
-import { createStatusPoller, interpretPixStatus, STEADY_POLL_MS } from '../../lib/pixPolling.js'
-import { createCountdown } from '../../lib/countdown.js'
+import { createPixPayment } from '../../composables/usePixPayment.js'
+import { STEADY_POLL_MS } from '../../lib/pixPolling.js'
 import { formatCountdown } from '../../lib/datetime.js'
 import { formatBRL } from '../../lib/commission.js'
 import AppIcon from '../ui/AppIcon.vue'
@@ -15,21 +15,17 @@ const props = defineProps({
   token: { type: String, required: true },
   pollMs: { type: Number, default: STEADY_POLL_MS },
 })
-const emit = defineEmits(['confirmed', 'expired', 'cancelled', 'retry'])
+const emit = defineEmits(['confirmed', 'expired', 'cancelled', 'unavailable', 'retry'])
 
-const live = ref({ ...props.payment }) // atualizado pelo polling (o Pix pode chegar depois da criação)
-const remaining = ref(null) // segundos; null = sem prazo informado
-const phase = ref('pending') // pending | verifying | expired | cancelled
-const expiredReason = ref('payment_expired')
-const checking = ref(false)
+const pix = createPixPayment({
+  payment: props.payment,
+  token: props.token,
+  steadyMs: props.pollMs,
+  onEvent: (name, arg) => emit(name, arg),
+})
+const { live, hasPix, remaining, phase, expiredReason, checking, checkError, checkManual } = pix
 const copied = ref(false)
-const checkError = ref('')
-let verifyMisses = 0
-let countdown = null
-let poller = null
-let lastExpiresAt = null
 
-const hasPix = computed(() => Boolean(live.value.pix_copy_paste))
 const qrSrc = computed(() => {
   const v = live.value.pix_qr_base64 || ''
   if (!v) return ''
@@ -37,88 +33,8 @@ const qrSrc = computed(() => {
 })
 const amount = computed(() => Number(live.value.amount_cents) || 0)
 
-function setupCountdown() {
-  const at = live.value.expires_at
-  if (at === lastExpiresAt && countdown) return
-  lastExpiresAt = at
-  countdown?.stop()
-  countdown = createCountdown(at, {
-    onTick: (r) => (remaining.value = r),
-    onZero: () => {
-      // O relógio do aparelho não é autoritativo: confere com o servidor antes de declarar o prazo vencido.
-      if (phase.value === 'pending') {
-        phase.value = 'verifying'
-        verifyMisses = 0
-        poller?.checkNow()
-      }
-    },
-  })
-  countdown.start()
-}
-
-function finish(kind, reason) {
-  poller?.stop()
-  countdown?.stop()
-  if (kind === 'expired') {
-    expiredReason.value = reason || 'payment_expired'
-    phase.value = 'expired'
-    emit('expired', expiredReason.value)
-  } else {
-    phase.value = 'cancelled'
-    emit('cancelled', reason)
-  }
-}
-
-// Retorna true para encerrar o polling.
-function onResult(view, manual = false) {
-  const s = interpretPixStatus(view)
-  if (s.kind === 'confirmed') {
-    poller?.stop()
-    countdown?.stop()
-    emit('confirmed', s.booking)
-    return true
-  }
-  if (s.kind === 'expired') return finish('expired', s.reason), true
-  if (s.kind === 'cancelled') return finish('cancelled', s.reason), true
-  if (s.kind === 'pending') {
-    if (s.payment) {
-      live.value = { ...live.value, ...s.payment }
-      setupCountdown()
-    }
-    if (phase.value === 'verifying' && ++verifyMisses >= 3) return finish('expired', 'payment_expired'), true
-    if (manual) checkError.value = 'Ainda não identificamos o pagamento. Pode levar alguns segundos após pagar.'
-  }
-  return false
-}
-
-async function checkManual() {
-  if (checking.value || !poller) return
-  checking.value = true
-  checkError.value = ''
-  try {
-    const view = await publicApi.getBooking(props.token)
-    if (onResult(view, true) === true) return
-  } catch {
-    checkError.value = 'Não foi possível consultar agora. Tente de novo em instantes.'
-  } finally {
-    checking.value = false
-  }
-}
-
-onMounted(() => {
-  poller = createStatusPoller({
-    fetchStatus: () => publicApi.getBooking(props.token),
-    onResult: (v) => onResult(v),
-    steadyMs: props.pollMs,
-  })
-  setupCountdown()
-  // Pix ainda não gerado (corrida documentada no core): busca já.
-  poller.start({ immediate: !hasPix.value })
-})
-onBeforeUnmount(() => {
-  poller?.stop()
-  countdown?.stop()
-})
+onMounted(() => pix.start())
+onBeforeUnmount(() => pix.dispose())
 
 async function copy() {
   const text = live.value.pix_copy_paste
@@ -200,6 +116,15 @@ const expiredText = computed(() =>
       <h2 id="pix-title" class="text-base">Prazo do Pix encerrado</h2>
       <p class="mt-2 text-sm text-[var(--color-ink-soft)]" role="alert">{{ expiredText }}</p>
       <button v-if="expiredReason !== 'paid_after_expiry'" type="button" class="btn btn-primary mt-4 w-full" @click="emit('retry')">Refazer agendamento</button>
+    </template>
+
+    <!-- 404/410 do link de acompanhamento: não há como consultar; não afirma se houve pagamento -->
+    <template v-else-if="phase === 'unavailable'">
+      <h2 id="pix-title" class="text-base">Não foi possível acompanhar o Pix</h2>
+      <p class="mt-2 text-sm text-[var(--color-ink-soft)]" role="alert">
+        Este link de acompanhamento não está mais disponível. Se você já pagou, fale com o estabelecimento para confirmar o seu horário. Se ainda não pagou, faça um novo agendamento.
+      </p>
+      <button type="button" class="btn btn-primary mt-4 w-full" @click="emit('retry')">Voltar a agendar</button>
     </template>
 
     <template v-else>

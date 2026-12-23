@@ -5,7 +5,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { publicApi, friendlyError, ApiError } from '../services/publicApi.js'
 import { useSeo } from '../composables/useSeo.js'
-import { todayInTz, addDays, weekdayShort, dayOfMonth, monthShort, formatDateLong, formatLocalDateTime } from '../lib/datetime.js'
+import { todayInTz, weekdayShort, dayOfMonth, monthShort, formatDateLong, formatLocalDateTime } from '../lib/datetime.js'
+import { createAvailability } from '../composables/useAvailability.js'
+import { maskPhoneBR } from '../lib/phone.js'
 import AppIcon from '../components/ui/AppIcon.vue'
 import PixPanel from '../components/booking/PixPanel.vue'
 
@@ -161,42 +163,26 @@ async function cancel() {
 }
 
 // ---------- remarcar ----------
-const days = ref([])
-const availState = ref('idle')
-const availError = ref('')
-const windowsLoaded = ref(0)
 const selDate = ref('')
 const selTime = ref('')
-let lastTo = ''
 
-async function fetchWindow(reset) {
-  const from = reset ? todayInTz(tz.value) : addDays(lastTo, 1)
-  const to = addDays(from, 13)
-  const r = await publicApi.getAvailability(company.value.slug, {
-    serviceIds: booking.value.service_ids || [],
-    professionalId: booking.value.professional_id || undefined,
-    from,
-    to,
-  })
-  lastTo = to
-  windowsLoaded.value = reset ? 1 : windowsLoaded.value + 1
-  const withSlots = (r.days || []).filter((d) => d.slots?.length)
-  days.value = reset ? withSlots : [...days.value, ...withSlots]
-}
+// fetchDays captura a escolha atual no momento da chamada; respostas de buscas antigas são descartadas (composable).
+const avail = createAvailability({
+  today: () => todayInTz(tz.value),
+  fetchDays: (from, to) =>
+    publicApi.getAvailability(company.value.slug, {
+      serviceIds: booking.value.service_ids || [],
+      professionalId: booking.value.professional_id || undefined,
+      from,
+      to,
+    }),
+})
+const { days, state: availState, error: availError, windows: windowsLoaded } = avail
 
+// Carrega horários; só ajusta o dia selecionado se a busca foi aplicada (não descartada).
 async function loadAvailability(reset = true) {
-  availState.value = 'loading'
-  availError.value = ''
-  try {
-    await fetchWindow(reset)
-    let guard = 0
-    while (!days.value.length && windowsLoaded.value < 3 && guard++ < 2) await fetchWindow(false)
-    availState.value = 'idle'
-    if (!selDate.value || !days.value.some((d) => d.date === selDate.value)) selDate.value = days.value[0]?.date || ''
-  } catch (e) {
-    availError.value = friendlyError(e)
-    availState.value = 'error'
-  }
+  if (!(await avail.load(reset))) return
+  if (!selDate.value || !days.value.some((d) => d.date === selDate.value)) selDate.value = days.value[0]?.date || ''
 }
 
 async function openReschedule() {
@@ -296,7 +282,7 @@ onBeforeUnmount(() => clearInterval(cooldownTimer))
           <AppIcon name="pin" :size="18" class="mt-0.5 shrink-0" /> <span class="min-w-0 break-words">{{ company.address }}</span>
         </p>
         <p v-if="company.phone" class="mt-1 flex items-start gap-2 text-[var(--color-ink-soft)]">
-          <AppIcon name="phone" :size="18" class="mt-0.5 shrink-0" /> {{ company.phone }}
+          <AppIcon name="phone" :size="18" class="mt-0.5 shrink-0" /> {{ maskPhoneBR(company.phone) }}
         </p>
         <p v-if="cancelReasonText" class="mt-3 rounded-lg bg-slate-100 p-2.5 text-sm text-[var(--color-ink-soft)]">{{ cancelReasonText }}</p>
       </section>
@@ -329,7 +315,7 @@ onBeforeUnmount(() => clearInterval(cooldownTimer))
           </div>
           <p v-else class="rounded-xl bg-white p-3 text-sm text-[var(--color-ink-soft)]">
             O prazo para alterar este agendamento pela internet já passou<template v-if="policy.min_notice_hours"> (mínimo de {{ policy.min_notice_hours }}h de antecedência)</template>.
-            <template v-if="company.phone"> Fale com o estabelecimento: {{ company.phone }}.</template>
+            <template v-if="company.phone"> Fale com o estabelecimento: {{ maskPhoneBR(company.phone) }}.</template>
           </p>
           <p v-if="(policy.can_cancel || policy.can_reschedule) && policy.min_notice_hours" class="mt-3 text-xs text-[var(--color-ink-soft)]">
             Alterações são permitidas com pelo menos {{ policy.min_notice_hours }}h de antecedência.
@@ -361,12 +347,12 @@ onBeforeUnmount(() => clearInterval(cooldownTimer))
           <div class="h-32 animate-pulse rounded-xl bg-slate-200" />
           <span class="sr-only">Carregando horários...</span>
         </div>
-        <div v-else-if="availState === 'error'" class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
+        <div v-else-if="availState === 'error' && !days.length" class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
           {{ availError }}
           <button type="button" class="mt-3 block font-semibold underline" @click="loadAvailability(true)">Tentar de novo</button>
         </div>
         <div v-else-if="!days.length" class="rounded-xl border border-[var(--color-line)] bg-white p-4 text-sm">
-          Não há horários livres nos próximos dias.<template v-if="company.phone"> Fale com o estabelecimento: {{ company.phone }}.</template>
+          Não há horários livres nos próximos dias.<template v-if="company.phone"> Fale com o estabelecimento: {{ maskPhoneBR(company.phone) }}.</template>
         </div>
         <template v-else>
           <div class="mg-days -mx-4 overflow-x-auto px-4" role="group" aria-label="Dias disponíveis">
@@ -390,6 +376,10 @@ onBeforeUnmount(() => clearInterval(cooldownTimer))
           <button v-if="windowsLoaded < 6" type="button" class="mt-1 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-2" :disabled="availState === 'loading'" @click="loadAvailability(false)">
             {{ availState === 'loading' ? 'Buscando...' : 'Ver mais datas' }}
           </button>
+          <p v-if="availState === 'error'" class="mt-1 text-sm text-red-800" role="alert">
+            {{ availError }}
+            <button type="button" class="font-semibold underline" @click="loadAvailability(false)">Tentar de novo</button>
+          </p>
 
           <h2 class="mb-2 mt-5 text-base">Horários em {{ formatDateLong(selDate) }}</h2>
           <ul class="grid grid-cols-3 gap-2 sm:grid-cols-4" role="group" aria-label="Horários disponíveis">

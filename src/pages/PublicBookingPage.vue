@@ -7,13 +7,16 @@ import { useHead } from '@unhead/vue'
 import { publicApi, friendlyError, isAmbiguousFailure, ApiError } from '../services/publicApi.js'
 import { track } from '../services/analytics.js'
 import { env } from '../config/env.js'
-import { maskPhoneBR, isValidWhatsappBR } from '../lib/phone.js'
-import { maskCpf, isValidCpf } from '../lib/cpf.js'
+import { maskPhoneBR } from '../lib/phone.js'
+import { maskCpf } from '../lib/cpf.js'
+import { readableOn } from '../lib/textColor.js'
 import { parseSource } from '../lib/source.js'
 import { createIdempotencyTracker } from '../lib/idempotency.js'
 import { buildBookingPayload } from '../lib/bookingPayload.js'
+import { validateCustomer } from '../lib/customerForm.js'
 import { formatBRL } from '../lib/commission.js'
-import { todayInTz, addDays, weekdayShort, dayOfMonth, monthShort, formatDateLong, formatLocalDateTime } from '../lib/datetime.js'
+import { todayInTz, weekdayShort, dayOfMonth, monthShort, formatDateLong, formatLocalDateTime } from '../lib/datetime.js'
+import { createAvailability } from '../composables/useAvailability.js'
 import TurnstileWidget from '../components/ui/TurnstileWidget.vue'
 import PixPanel from '../components/booking/PixPanel.vue'
 import AppIcon from '../components/ui/AppIcon.vue'
@@ -45,18 +48,7 @@ const theme = computed(() => {
   const c = company.value?.theme?.primary_color
   return /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#64b451'
 })
-const themeFg = computed(() => {
-  const n = Number.parseInt(theme.value.slice(1), 16)
-  const lin = (v) => {
-    const s = v / 255
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
-  }
-  const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255)
-  // texto escuro ou branco, o que tiver maior contraste com a cor do negócio (WCAG)
-  const ink = (0.0173 + 0.05) / (L + 0.05)
-  const white = 1.05 / (L + 0.05)
-  return ink >= white ? '#10243a' : '#ffffff'
-})
+const themeFg = computed(() => readableOn(theme.value))
 const rootStyle = computed(() => ({ '--bk': theme.value, '--bk-fg': themeFg.value }))
 
 // ---------- meta dinâmicas ----------
@@ -102,7 +94,7 @@ function chooseService(s) {
   sel.professionalId = null
   sel.slot = null
   sel.date = ''
-  days.value = []
+  avail.clear() // invalida busca em curso do serviço anterior
   const eligible = (data.value?.professionals || []).filter((p) => p.service_ids.includes(s.id))
   if (eligible.length === 1) {
     sel.professionalId = eligible[0].id
@@ -117,47 +109,24 @@ function chooseProfessional(id) {
   sel.professionalId = id // null = qualquer
   sel.slot = null
   sel.date = ''
-  days.value = []
+  avail.clear()
   go(3)
   loadAvailability(true)
 }
 
 // ---------- disponibilidade ----------
-const days = ref([]) // [{date, slots:[{start, professional_id}]}] apenas dias com horários
-const availState = ref('idle') // idle | loading | error
-const availError = ref('')
-const windowsLoaded = ref(0)
-let lastTo = ''
+// fetchDays captura a escolha atual no momento da chamada; respostas de buscas antigas são descartadas (composable).
+const avail = createAvailability({
+  today: () => todayInTz(tz.value),
+  fetchDays: (from, to) =>
+    publicApi.getAvailability(slug, { serviceId: sel.service.id, professionalId: sel.professionalId || undefined, from, to }),
+})
+const { days, state: availState, error: availError, windows: windowsLoaded } = avail
 
-async function fetchWindow(reset) {
-  const from = reset ? todayInTz(tz.value) : addDays(lastTo, 1)
-  const to = addDays(from, 13)
-  const r = await publicApi.getAvailability(slug, {
-    serviceId: sel.service.id,
-    professionalId: sel.professionalId || undefined,
-    from,
-    to,
-  })
-  lastTo = to
-  windowsLoaded.value = reset ? 1 : windowsLoaded.value + 1
-  const withSlots = (r.days || []).filter((d) => d.slots?.length)
-  days.value = reset ? withSlots : [...days.value, ...withSlots]
-}
-
+// Carrega horários; só ajusta o dia selecionado se a busca foi aplicada (não descartada).
 async function loadAvailability(reset = true) {
-  availState.value = 'loading'
-  availError.value = ''
-  try {
-    await fetchWindow(reset)
-    // sem horários na primeira janela: procura nas duas seguintes
-    let guard = 0
-    while (!days.value.length && windowsLoaded.value < 3 && guard++ < 2) await fetchWindow(false)
-    availState.value = 'idle'
-    if (!sel.date || !days.value.some((d) => d.date === sel.date)) sel.date = days.value[0]?.date || ''
-  } catch (e) {
-    availError.value = friendlyError(e)
-    availState.value = 'error'
-  }
+  if (!(await avail.load(reset))) return
+  if (!sel.date || !days.value.some((d) => d.date === sel.date)) sel.date = days.value[0]?.date || ''
 }
 
 const daySlots = computed(() => {
@@ -187,17 +156,24 @@ function pickSlot(s) {
 // ---------- dados do cliente ----------
 const form = reactive({ name: '', phone: '', email: '', cpf: '', consent: false })
 const errors = reactive({ name: '', phone: '', email: '', cpf: '', consent: '' })
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 const turnstile = ref(null)
 const tsToken = ref('') // envio liberado só com token do Turnstile (ou bypass explícito de dev)
+const tsIssue = ref(false) // verificação expirou ou falhou: o botão explica por que está bloqueado
+const tsMissing = computed(() => tsIssue.value && !tsToken.value)
 const needsDeposit = (s) => Boolean(s?.requires_payment && s.deposit_cents > 0)
 
+function onTurnstileToken(t) {
+  tsToken.value = t
+  tsIssue.value = false
+}
+function onTurnstileLost() {
+  tsToken.value = ''
+  tsIssue.value = true
+}
+
 function validateForm() {
-  errors.name = form.name.trim().length >= 2 ? '' : 'Informe o seu nome.'
-  errors.phone = isValidWhatsappBR(form.phone) ? '' : 'Informe um WhatsApp válido com DDD.'
-  errors.email = !form.email || EMAIL_RE.test(form.email.trim()) ? '' : 'E-mail inválido. Corrija ou deixe em branco.'
-  errors.cpf = !form.cpf || isValidCpf(form.cpf) ? '' : 'CPF inválido. Confira os números ou deixe em branco.'
-  errors.consent = form.consent ? '' : 'Para agendar é preciso concordar com o tratamento dos dados.'
+  // CPF só existe no formulário quando há sinal via Pix: sem ele, não bloqueia nem é enviado (ver submit)
+  Object.assign(errors, validateCustomer(form, { cpfVisible: needsDeposit(sel.service) }))
   return !errors.name && !errors.phone && !errors.email && !errors.cpf && !errors.consent
 }
 
@@ -220,6 +196,7 @@ function startCooldown(s) {
 
 const result = ref(null) // {booking, payment?, manage_token}
 const pixExpired = ref(false)
+const pixLost = ref(false) // token do Pix 404/410: não há como acompanhar o pagamento
 const confirmedTracked = ref(false)
 
 function trackConfirmed(paid) {
@@ -285,6 +262,7 @@ async function submit() {
 // (reusar a chave devolveria a reserva expirada).
 async function pickAnotherTime() {
   pixExpired.value = false
+  pixLost.value = false
   confirmedTracked.value = false
   result.value = null
   sel.slot = null
@@ -307,7 +285,9 @@ const isPending = computed(() => result.value?.booking?.status === 'pending_paym
 const isCancelled = computed(() => result.value?.booking?.status === 'cancelled')
 // pending_payment sempre mostra o painel; sem `payment` (Pix ainda sendo gerado) ele busca pelo token.
 const showPix = computed(() => isPending.value)
-const outcome = computed(() => (isCancelled.value ? 'cancelled' : pixExpired.value ? 'expired' : isPending.value ? 'pending' : 'confirmed'))
+const outcome = computed(() =>
+  isCancelled.value ? 'cancelled' : pixExpired.value ? 'expired' : pixLost.value ? 'lost' : isPending.value ? 'pending' : 'confirmed',
+)
 const manageHref = computed(() => `/agendamento/${encodeURIComponent(result.value?.manage_token || '')}`)
 const manageUrl = computed(() => (typeof window === 'undefined' ? manageHref.value : `${window.location.origin}${manageHref.value}`))
 const linkCopied = ref(false)
@@ -456,7 +436,7 @@ onBeforeUnmount(() => {
                 <span class="sr-only">Carregando horários...</span>
               </div>
 
-              <div v-else-if="availState === 'error'" class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
+              <div v-else-if="availState === 'error' && !days.length" class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
                 {{ availError }}
                 <button type="button" class="btn btn-outline mt-3 !min-h-11 !bg-white" @click="loadAvailability(true)">Tentar de novo</button>
               </div>
@@ -492,6 +472,10 @@ onBeforeUnmount(() => {
                 <button v-if="windowsLoaded < 6" type="button" class="bk-more" :disabled="availState === 'loading'" @click="loadAvailability(false)">
                   {{ availState === 'loading' ? 'Buscando...' : 'Ver mais datas' }}
                 </button>
+                <p v-if="availState === 'error'" class="mt-2 text-sm text-red-800" role="alert">
+                  {{ availError }}
+                  <button type="button" class="bk-more ml-2" @click="loadAvailability(false)">Tentar de novo</button>
+                </p>
 
                 <h2 class="mb-3 mt-4 text-base">Horários em {{ formatDateLong(sel.date) }}</h2>
                 <div v-for="g in slotGroups" :key="g.key" class="mb-4">
@@ -582,17 +566,18 @@ onBeforeUnmount(() => {
 
                 <TurnstileWidget
                   ref="turnstile"
-                  @token="tsToken = $event"
-                  @expired="tsToken = ''"
-                  @error="tsToken = ''"
+                  @token="onTurnstileToken"
+                  @expired="onTurnstileLost"
+                  @error="onTurnstileLost"
                 />
+                <p v-if="tsMissing" id="bk-ts-msg" class="field-error">Confirme a verificação de segurança para continuar.</p>
 
                 <p v-if="submitError" class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
                   {{ submitError }}<template v-if="cooldown > 0"> Tente de novo em {{ cooldown }}s.</template>
                 </p>
 
                 <div class="hidden lg:block">
-                  <button type="submit" class="bk-primary lg:!w-auto lg:px-8" :disabled="submitting || cooldown > 0 || !tsToken" :aria-busy="submitting">
+                  <button type="submit" class="bk-primary lg:!w-auto lg:px-8" :disabled="submitting || cooldown > 0 || !tsToken" :aria-busy="submitting" :aria-describedby="tsMissing ? 'bk-ts-msg' : undefined">
                     {{ submitLabel }}
                   </button>
                 </div>
@@ -606,10 +591,10 @@ onBeforeUnmount(() => {
                   <AppIcon :name="outcome === 'pending' ? 'clock' : outcome === 'confirmed' ? 'check' : 'alert'" :size="28" />
                 </span>
                 <h1 id="bk-h5" ref="stepHeading" tabindex="-1" class="mt-3 text-2xl outline-none">
-                  {{ outcome === 'expired' ? 'Prazo do Pix encerrado' : outcome === 'cancelled' ? 'Agendamento não concluído' : outcome === 'pending' ? 'Falta pagar o sinal' : 'Agendamento confirmado!' }}
+                  {{ outcome === 'expired' ? 'Prazo do Pix encerrado' : outcome === 'cancelled' ? 'Agendamento não concluído' : outcome === 'lost' ? 'Não foi possível acompanhar o Pix' : outcome === 'pending' ? 'Falta pagar o sinal' : 'Agendamento confirmado!' }}
                 </h1>
                 <p class="mt-1 text-[var(--color-ink-soft)]">
-                  {{ outcome === 'expired' || outcome === 'cancelled' ? 'O horário foi liberado.' : outcome === 'pending' ? 'Seu horário fica reservado até o fim do prazo do Pix.' : 'Enviaremos a confirmação e os lembretes pelo WhatsApp.' }}
+                  {{ outcome === 'expired' || outcome === 'cancelled' ? 'O horário foi liberado.' : outcome === 'lost' ? 'Fale com o estabelecimento para confirmar o seu horário.' : outcome === 'pending' ? 'Seu horário fica reservado até o fim do prazo do Pix.' : 'Enviaremos a confirmação e os lembretes pelo WhatsApp.' }}
                 </p>
               </div>
 
@@ -620,6 +605,7 @@ onBeforeUnmount(() => {
                   :token="result.manage_token"
                   @confirmed="onPixConfirmed"
                   @expired="pixExpired = true"
+                  @unavailable="pixLost = true"
                   @cancelled="onPixCancelled"
                   @retry="pickAnotherTime"
                 />
@@ -696,7 +682,7 @@ onBeforeUnmount(() => {
             <p class="flex gap-1 text-xs text-[var(--color-ink-soft)]"><span class="min-w-0 truncate">{{ sel.service.name }}</span><span class="shrink-0">· {{ formatBRL(sel.service.price_cents) }}</span></p>
           </div>
           <button v-if="step === 3" type="button" class="bk-primary !w-auto shrink-0 px-6" :disabled="!sel.slot" @click="go(4)">Continuar</button>
-          <button v-else type="submit" form="bk-form" class="bk-primary !w-auto shrink-0 px-5" :disabled="submitting || cooldown > 0 || !tsToken" :aria-busy="submitting">
+          <button v-else type="submit" form="bk-form" class="bk-primary !w-auto shrink-0 px-5" :disabled="submitting || cooldown > 0 || !tsToken" :aria-busy="submitting" :aria-describedby="tsMissing ? 'bk-ts-msg' : undefined">
             {{ submitting ? 'Agendando...' : cooldown > 0 ? `Aguarde ${cooldown}s` : needsDeposit(sel.service) ? 'Agendar e pagar' : 'Confirmar' }}
           </button>
         </div>
