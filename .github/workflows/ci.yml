@@ -37,10 +37,10 @@ jobs:
       - name: Build de produção
         env:
           NODE_ENV: production
-          # Valores públicos de exemplo; o host da API precisa estar no connect-src do CSP.
+          # Valores públicos. O host da API precisa estar no connect-src de public/_headers, senão o build para.
           VITE_SITE_URL: https://agendaspro.com.br
           VITE_APP_URL: https://app.agendaspro.com.br
-          VITE_API_BASE: https://api.agendaspro.com.br
+          VITE_API_BASE: https://agendaspro-core-6ae6a81486a9.herokuapp.com
           VITE_USE_MOCK: 'false'
           VITE_TURNSTILE_DEV_BYPASS: 'false'
           VITE_CHAT_ENABLED: 'false'
